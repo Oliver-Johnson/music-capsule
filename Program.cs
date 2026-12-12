@@ -1,9 +1,10 @@
 // Music Capsule
 // ---------------------------------------------------------------------------
 // A small liquid-glass capsule that floats at the top of the screen and shows
-// what Spotify is playing. Hover over it and it expands into a full player:
-// a progress bar you can drag to seek, previous / play-pause / next, shuffle,
-// repeat and a volume slider for Spotify alone.
+// what's playing: Spotify, or any other app in Windows' media controls.
+// Hover over it and it expands into a full player: a progress bar you can
+// drag to seek, previous / play-pause / next, shuffle, repeat and a volume
+// slider for the playing app alone.
 //
 // Build with build.bat (uses the C# compiler that ships inside Windows, so
 // nothing needs installing). Written for C# 5 / .NET Framework 4.8 on purpose.
