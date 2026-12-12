@@ -7,6 +7,8 @@ body:
       value: |
         The capsule works with apps that show up in Windows' media controls. To check, play something in the app and open Quick Settings (**Win+A**) on Windows 11, or the volume pop-up on Windows 10. If the song doesn't appear there, the app doesn't tell Windows what it's playing, and the capsule can't see it either.
 
+        On Linux the capsule works with apps that offer MPRIS. If your desktop's own media controls (GNOME's in the notification list, KDE's Media Player widget) show the song, the app offers it.
+
   - type: input
     id: app
     attributes:
@@ -19,7 +21,7 @@ body:
   - type: dropdown
     id: quick-settings
     attributes:
-      label: Does the song appear in Quick Settings (Win+A)?
+      label: Does the song appear in Quick Settings (Win+A), or in your Linux desktop's media controls?
       options:
         - "Yes"
         - "No"
@@ -52,11 +54,11 @@ body:
     id: app-id
     attributes:
       label: App ID
-      description: Play something in the app, run the snapshot command from the README's Troubleshooting section, and copy the `app=` value from `%TEMP%\MusicCapsule-snapshot.txt`.
+      description: Play something in the app, run the snapshot command from the README's Troubleshooting section, and copy the `app=` value from `%TEMP%\MusicCapsule-snapshot.txt`. On Linux, run `music-capsule --snapshot` and copy the `app=` and `players=` lines from the `.txt` file it saves.
       placeholder: AppleInc.AppleMusicWin_nzyj5cx40ttqa!App
 
   - type: input
     id: version
     attributes:
-      label: Music Capsule and Windows versions
+      label: Music Capsule version, and Windows version or Linux distribution and desktop
       placeholder: Music Capsule 1.0.0 on Windows 11 24H2

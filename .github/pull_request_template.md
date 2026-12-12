@@ -5,6 +5,7 @@
 ## How I tested it
 
 - [ ] `build.bat` builds without errors (the Build check runs this too)
+- [ ] For Linux changes: `python3 -m unittest discover -s linux/tests` passes, and I tried it on (say which desktop, and X11 or Wayland):
 - [ ] Tried it with Spotify
 - [ ] Tried it with another music app, if the change could affect them
 - [ ] Tried it at 100% and 150% display scaling, if it affects layout or placement

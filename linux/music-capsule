@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Music Capsule for Linux: start it, or control the one that's running.
+
+Run with no options to start the capsule. See --help for the rest."""
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+
+USAGE = """Usage: music-capsule [option]
+
+With no option, starts Music Capsule (or does nothing if it's running).
+
+Options for the running capsule:
+  --toggle            show or hide it (bind this to a keyboard shortcut)
+  --show, --hide      show or hide it
+  --peek              expand it for a few seconds
+  --reset-position    move it back to the top centre of its display
+  --snapshot[=FILE]   save a picture of it (default: music-capsule-snapshot.png
+                      in your temp folder) and a .txt of what it's doing
+  --demo, --demo-end  show a made-up demo song instead of your music
+  --quit              close it
+
+  --version           print the version
+  --help              print this help
+"""
+
+MISSING = """Music Capsule needs Python's GTK 3 bindings, which most desktops already have.
+Install them with your package manager, then try again:
+
+  Ubuntu, Debian, Mint:  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0
+  Fedora:                sudo dnf install python3-gobject gtk3
+  Arch, Manjaro:         sudo pacman -S python-gobject python-cairo gtk3
+  openSUSE:              sudo zypper install python3-gobject-Gdk python3-gobject-cairo typelib-1_0-Gtk-3_0
+
+({})"""
+
+
+def main(argv):
+    args = argv[1:]
+    from musiccapsule import VERSION
+    if "--help" in args or "-h" in args:
+        print(USAGE)
+        return 0
+    if "--version" in args:
+        print("Music Capsule " + VERSION)
+        return 0
+    if sys.version_info < (3, 8):
+        print("Music Capsule needs Python 3.8 or later.", file=sys.stderr)
+        return 1
+
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("PangoCairo", "1.0")
+        from gi.repository import Gio, GLib  # noqa: F401
+        import cairo  # noqa: F401
+    except (ImportError, ValueError) as e:
+        print(MISSING.format(e), file=sys.stderr)
+        return 1
+
+    # Nothing that loads GTK yet: backend.choose() has to run first.
+    from musiccapsule import backend, log, remote, settings
+    from musiccapsule.settings import Settings
+
+    # The running capsule may have a different temp folder, so give it the
+    # full path.
+    for i, a in enumerate(args):
+        if a == "--snapshot":
+            from musiccapsule import paths
+            args[i] = "--snapshot=" + paths.snapshot_path()
+        elif a.startswith("--snapshot="):
+            args[i] = "--snapshot=" + os.path.abspath(a.split("=", 1)[1])
+    argv = [argv[0]] + args
+
+    if remote.is_running():
+        if not [a for a in args if a != "--startup"]:
+            print("Music Capsule is already running.")
+            return 0
+        status = remote.forward(argv)
+        for a in args:
+            if a.startswith("--snapshot="):
+                print("Saved " + a.split("=", 1)[1])
+        return status
+
+    control = [a for a in args if a.split("=", 1)[0] in remote.CONTROL_OPTIONS]
+    if control:
+        print("Music Capsule isn't running. Start it with: music-capsule", file=sys.stderr)
+        return 1
+
+    log.install_hooks()
+    problems = settings.load()
+    how = backend.choose(Settings.WaylandMode)
+
+    from gi.repository import Gtk
+    ok = Gtk.init_check(sys.argv)
+    if isinstance(ok, tuple):
+        ok = ok[0]
+    if not ok:
+        print("Music Capsule couldn't open the display. Is a desktop session running?", file=sys.stderr)
+        return 1
+
+    from gi.repository import Gdk
+    from musiccapsule import placement
+    display = Gdk.Display.get_default()
+    if placement.is_wayland_display(display):
+        if not placement.layer_shell_works():
+            if os.environ.get("DISPLAY") and os.environ.get("GDK_BACKEND") != "x11":
+                # This compositor doesn't do layer-shell after all: start again
+                # through XWayland.
+                os.environ["GDK_BACKEND"] = "x11"
+                os.execv(sys.executable, [sys.executable, os.path.realpath(__file__)] + args)
+            print("This Wayland desktop has no layer-shell and no XWayland, so the capsule "
+                  "can't stay on top here.", file=sys.stderr)
+            return 1
+        where = placement.LayerPlacement()
+    else:
+        where = placement.X11Placement(Settings.X11WindowType)
+
+    log.note("started v" + VERSION + " (" + how + ", " + where.name + ")"
+             + (" (" + " ".join(args) + ")" if args else ""))
+    for p in problems:
+        log.note("settings.ini: " + p)
+
+    from musiccapsule import app as capsule_app
+    launcher = os.path.abspath(argv[0])
+    command = [sys.executable, launcher, "--startup"]
+    the_app = capsule_app.App(where, command, capsule_app.icon_for(HERE))
+    status = the_app.run(argv)
+    if not the_app.quitting:
+        log.note("exited")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

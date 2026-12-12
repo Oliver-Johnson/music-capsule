@@ -4,6 +4,12 @@
 # cmd.exe can misread batch files with LF endings, so always check them out with CRLF.
 *.bat text eol=crlf
 
+# Linux won't run a script whose first line ends in CRLF, so keep the Linux
+# version's files LF everywhere (even in a checkout on Windows).
+linux/** text eol=lf
+*.sh text eol=lf
+*.svg text eol=lf
+
 # Images and the icon are binary: never touch their line endings.
 *.ico binary
 *.png binary

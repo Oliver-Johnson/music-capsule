@@ -1,9 +1,11 @@
 # Builds MusicCapsule.exe with the C# compiler that ships inside Windows,
-# exactly as build.bat does on your own PC.
-#  - Every push and pull request: checks it still builds, and keeps the exe
-#    as a downloadable artifact for 30 days.
+# exactly as build.bat does on your own PC, and tests and packages the
+# Linux version.
+#  - Every push and pull request: checks both still build and pass their
+#    tests, and keeps the exe and the Linux download as artifacts for 30 days.
 #  - Every published release: builds that release's source and attaches
-#    MusicCapsule.exe and its SHA-256 checksum to the release.
+#    MusicCapsule.exe, music-capsule-linux.tar.gz and their SHA-256
+#    checksums to the release.
 name: Build
 
 on:
@@ -52,3 +54,61 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.event.release.tag_name }}" MusicCapsule.exe MusicCapsule.exe.sha256 --clobber
+
+  linux:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # only used to attach the download to a release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install GTK 3 for Python, a virtual display and D-Bus
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi python3-gi-cairo \
+            gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 xvfb dbus dbus-x11 libglib2.0-bin
+
+      - name: Check the version matches the Windows version
+        run: |
+          win=$(sed -n 's/.*const string Version = "\(.*\)".*/\1/p' src/Program.cs)
+          lin=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' linux/musiccapsule/__init__.py)
+          echo "Windows $win, Linux $lin"
+          test -n "$win" && test "$win" = "$lin"
+
+      - name: Compile and run the tests
+        run: |
+          /usr/bin/python3 -m compileall -q linux
+          /usr/bin/python3 -m unittest discover -s linux/tests -v
+
+      - name: Run the capsule against a pretend music app
+        env:
+          PYTHON: /usr/bin/python3
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" bash linux/tests/smoke.sh
+
+      - name: Package it
+        run: |
+          dir=music-capsule-linux
+          mkdir "$dir"
+          cp -R linux/music-capsule linux/musiccapsule linux/music-capsule.svg linux/install.sh \
+            linux/io.github.Oliver_Johnson.MusicCapsule.desktop linux/README.md LICENSE "$dir/"
+          find "$dir" -name __pycache__ -type d -prune -exec rm -rf {} +
+          chmod 755 "$dir/music-capsule" "$dir/install.sh"
+          tar -czf music-capsule-linux.tar.gz --owner=0 --group=0 "$dir"
+          sha256sum music-capsule-linux.tar.gz > music-capsule-linux.tar.gz.sha256
+          cat music-capsule-linux.tar.gz.sha256
+          tar -tzvf music-capsule-linux.tar.gz
+
+      - name: Keep the download as a build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: music-capsule-linux
+          path: |
+            music-capsule-linux.tar.gz
+            music-capsule-linux.tar.gz.sha256
+          retention-days: 30
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" music-capsule-linux.tar.gz music-capsule-linux.tar.gz.sha256 --clobber

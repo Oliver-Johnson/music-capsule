@@ -17,6 +17,8 @@ Collapsed, it shows the cover art, song, artist, a little bouncing equaliser and
 
 **[Download the latest release](../../releases/latest)**, or [build it yourself](#option-2-build-it-yourself-with-buildbat) in a few seconds.
 
+**On Linux?** There's a Linux version too, in the [linux](linux) folder. It's new, so it hasn't been tried on many desktops yet. [linux/README.md](linux/README.md) explains how to install it and how it differs. The rest of this page is about Windows.
+
 ## Features
 
 - **Progress bar:** drag it to jump to any point in the song.
@@ -199,6 +201,8 @@ Please use the [bug report form](../../issues/new?template=bug_report.yml). The 
 ## How it's built
 
 It's a WPF app written entirely in C# code (no XAML), with a WinForms tray icon. It targets .NET Framework 4.8, so it can be built by the compiler that comes with Windows. The source is in `src`, and [CONTRIBUTING.md](CONTRIBUTING.md) explains what each file does.
+
+The Linux version, in `linux`, is a separate program in Python and GTK 3 that looks and behaves the same way. It follows music apps through MPRIS, the Linux counterpart of Windows' media controls.
 
 ## Contributing
 

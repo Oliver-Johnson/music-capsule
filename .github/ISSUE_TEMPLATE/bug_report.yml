@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting this. The [Troubleshooting](https://github.com/Oliver-Johnson/music-capsule#troubleshooting) section of the README covers the most common problems, such as the capsule disappearing or not starting with Windows.
+        Thanks for reporting this. The [Troubleshooting](https://github.com/Oliver-Johnson/music-capsule#troubleshooting) section of the README covers the most common problems, such as the capsule disappearing or not starting with Windows. On Linux, see the [Linux troubleshooting](https://github.com/Oliver-Johnson/music-capsule/blob/main/linux/README.md#troubleshooting) instead.
 
   - type: textarea
     id: what-happened
@@ -28,7 +28,7 @@ body:
     id: version
     attributes:
       label: Music Capsule version
-      description: Hover over the capsule's tray icon, or right-click MusicCapsule.exe and choose Properties > Details. If you built it yourself, say which commit.
+      description: On Windows, hover over the capsule's tray icon, or right-click MusicCapsule.exe and choose Properties > Details. On Linux, run `music-capsule --version`. If you built it yourself or ran it from a clone, say which commit.
       placeholder: "1.0.0"
     validations:
       required: true
@@ -40,15 +40,17 @@ body:
       options:
         - Downloaded MusicCapsule.exe from a release
         - Built it with build.bat
+        - Downloaded music-capsule-linux.tar.gz from a release
+        - Ran it from a clone of the repo on Linux
     validations:
       required: true
 
   - type: input
     id: windows
     attributes:
-      label: Windows version
-      description: Press Win+R, type `winver` and press Enter.
-      placeholder: Windows 11 24H2 (build 26100)
+      label: Windows version, or Linux distribution and desktop
+      description: On Windows, press Win+R, type `winver` and press Enter. On Linux, give the distribution, the desktop and whether it's X11 or Wayland (`echo $XDG_SESSION_TYPE` tells you).
+      placeholder: Windows 11 24H2 (build 26100), or Fedora 43 with GNOME on Wayland
     validations:
       required: true
 
@@ -59,6 +61,7 @@ body:
       options:
         - Spotify (Microsoft Store)
         - Spotify (from spotify.com)
+        - Spotify on Linux (say which package, such as Flatpak or Snap, under "Anything else")
         - Another app (say which under "Anything else")
     validations:
       required: true
@@ -75,7 +78,7 @@ body:
     attributes:
       label: Logs
       description: |
-        The last few lines of `%LOCALAPPDATA%\MusicCapsule\events.log` and `errors.log`, if they exist. Have a quick look first: file paths in them can include your Windows user name.
+        The last few lines of `events.log` and `errors.log`, if they exist: in `%LOCALAPPDATA%\MusicCapsule` on Windows, `~/.local/state/music-capsule` on Linux. Have a quick look first: file paths in them can include your user name.
       render: text
 
   - type: textarea
@@ -83,4 +86,4 @@ body:
     attributes:
       label: Anything else?
       description: |
-        The capsule hides from screenshots. To show what it looks like, use the snapshot command in the README's Troubleshooting section and attach the picture. Check it first: it includes whatever was behind the capsule.
+        On Windows the capsule hides from screenshots. To show what it looks like, use the snapshot command in the README's Troubleshooting section and attach the picture. Check it first: it includes whatever was behind the capsule. On Linux an ordinary screenshot works.
