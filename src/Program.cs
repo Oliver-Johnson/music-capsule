@@ -25,6 +25,14 @@ using System.Threading;
 using System.Windows;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
+// Shown in the exe's Properties > Details. Change Program.Version to bump it.
+[assembly: System.Reflection.AssemblyTitle("Music Capsule")]
+[assembly: System.Reflection.AssemblyProduct("Music Capsule")]
+[assembly: System.Reflection.AssemblyDescription("A floating liquid-glass music controller for Windows")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Oliver Johnson. MIT License.")]
+[assembly: System.Reflection.AssemblyVersion(MusicCapsule.Program.Version + ".0")]
+[assembly: System.Reflection.AssemblyFileVersion(MusicCapsule.Program.Version + ".0")]
+[assembly: System.Reflection.AssemblyInformationalVersion(MusicCapsule.Program.Version)]
 
 namespace MusicCapsule
 {
@@ -88,6 +96,9 @@ namespace MusicCapsule
 
     internal static class Program
     {
+        // The release version (major.minor.patch). Match the release tag, v1.0.0 and so on.
+        public const string Version = "1.0.0";
+
         [STAThread]
         private static void Main(string[] args)
         {
@@ -107,7 +118,7 @@ namespace MusicCapsule
                 return;
             }
 
-            Note("started" + (args.Length > 0 ? " (" + string.Join(" ", args) + ")" : ""));
+            Note("started v" + Version + (args.Length > 0 ? " (" + string.Join(" ", args) + ")" : ""));
             // Background-thread crashes would otherwise end the app without a
             // trace in errors.log.
             AppDomain.CurrentDomain.UnhandledException += (s, e) =>

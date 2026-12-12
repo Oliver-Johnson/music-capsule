@@ -1,0 +1,54 @@
+# Builds MusicCapsule.exe with the C# compiler that ships inside Windows,
+# exactly as build.bat does on your own PC.
+#  - Every push and pull request: checks it still builds, and keeps the exe
+#    as a downloadable artifact for 30 days.
+#  - Every published release: builds that release's source and attaches
+#    MusicCapsule.exe and its SHA-256 checksum to the release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # only used to attach the exe to a release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build with build.bat
+        shell: cmd
+        run: build.bat nopause
+
+      - name: Record the SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash MusicCapsule.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  MusicCapsule.exe" | Set-Content -Encoding ascii MusicCapsule.exe.sha256
+          Get-Content MusicCapsule.exe.sha256
+          (Get-Item MusicCapsule.exe).VersionInfo | Format-List ProductVersion, FileVersion
+
+      - name: Keep the exe as a build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: MusicCapsule
+          path: |
+            MusicCapsule.exe
+            MusicCapsule.exe.sha256
+          retention-days: 30
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" MusicCapsule.exe MusicCapsule.exe.sha256 --clobber

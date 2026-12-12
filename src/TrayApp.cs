@@ -49,15 +49,19 @@ namespace MusicCapsule
         //  Local\MusicCapsule.Snapshot saves %TEMP%\MusicCapsule-snapshot.png,
         //    a picture of the capsule as you see it (screenshots can't see it).
         //  Local\MusicCapsule.Peek expands the capsule for a few seconds.
+        //  Local\MusicCapsule.Demo and .DemoEnd switch a made-up demo song
+        //    on and off, for screenshots (see tools\take-screenshots.ps1).
         private void StartSnapshotListener()
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
             var snap = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\MusicCapsule.Snapshot");
             var peek = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\MusicCapsule.Peek");
+            var demo = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\MusicCapsule.Demo");
+            var demoEnd = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\MusicCapsule.DemoEnd");
             var thread = new System.Threading.Thread(() =>
             {
                 string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MusicCapsule-snapshot.png");
-                var handles = new System.Threading.WaitHandle[] { snap, peek };
+                var handles = new System.Threading.WaitHandle[] { snap, peek, demo, demoEnd };
                 while (true)
                 {
                     int which = System.Threading.WaitHandle.WaitAny(handles);
@@ -66,7 +70,9 @@ namespace MusicCapsule
                         try
                         {
                             if (which == 0) overlay.SaveSnapshot(path);
-                            else overlay.Peek(6000);
+                            else if (which == 1) overlay.Peek(6000);
+                            else if (which == 2) media.StartDemo();
+                            else media.EndDemo();
                         }
                         catch (Exception ex) { Program.Log(ex); }
                     }));
@@ -102,7 +108,7 @@ namespace MusicCapsule
 
             tray = new NotifyIcon();
             tray.Icon = MakeIcon();
-            tray.Text = "Music Capsule";
+            tray.Text = "Music Capsule " + Program.Version;
             tray.ContextMenuStrip = menu;
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleShown(); };
             tray.Visible = true;

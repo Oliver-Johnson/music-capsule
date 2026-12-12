@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea or an improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Music Capsule deliberately never signs in to Spotify or any other music account, so ideas that need one (liking songs, showing the queue, playlists) are out of scope.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to be able to do?
+      description: The problem or wish, rather than a particular solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it work?
+      description: Rough sketches and comparisons with other apps are welcome.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead?

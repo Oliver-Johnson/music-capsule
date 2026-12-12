@@ -1,0 +1,86 @@
+name: Bug report
+description: Something isn't working as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. The [Troubleshooting](https://github.com/Oliver-Johnson/music-capsule#troubleshooting) section of the README covers the most common problems, such as the capsule disappearing or not starting with Windows.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Music Capsule
+        2. Play a song in Spotify
+        3. ...
+
+  - type: input
+    id: version
+    attributes:
+      label: Music Capsule version
+      description: Hover over the capsule's tray icon, or right-click MusicCapsule.exe and choose Properties > Details. If you built it yourself, say which commit.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: How did you get it?
+      options:
+        - Downloaded MusicCapsule.exe from a release
+        - Built it with build.bat
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type `winver` and press Enter.
+      placeholder: Windows 11 24H2 (build 26100)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: app
+    attributes:
+      label: Music app
+      options:
+        - Spotify (Microsoft Store)
+        - Spotify (from spotify.com)
+        - Another app (say which under "Anything else")
+    validations:
+      required: true
+
+  - type: input
+    id: displays
+    attributes:
+      label: Displays and scaling
+      description: How many displays, and each one's scale (Settings > System > Display > Scale).
+      placeholder: Laptop screen at 150% plus one monitor at 100%
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        The last few lines of `%LOCALAPPDATA%\MusicCapsule\events.log` and `errors.log`, if they exist. Have a quick look first: file paths in them can include your Windows user name.
+      render: text
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: |
+        The capsule hides from screenshots. To show what it looks like, use the snapshot command in the README's Troubleshooting section and attach the picture. Check it first: it includes whatever was behind the capsule.

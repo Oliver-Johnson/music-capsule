@@ -139,7 +139,7 @@ namespace MusicCapsule
 
         public void PlayPause()
         {
-            if (session == null) return;
+            if (session == null && !demo) return;
             Rebase();
             State.IsPlaying = !State.IsPlaying;
             expectPlaying = State.IsPlaying;
@@ -163,7 +163,7 @@ namespace MusicCapsule
         // take a variable time to announce it.
         private void Skip(Func<GlobalSystemMediaTransportControlsSession, IAsyncOperation<bool>> command)
         {
-            if (session == null) return;
+            if (session == null && !demo) return;
             State.Position = TimeSpan.Zero;
             State.PositionAtUtc = DateTime.UtcNow;
             holdTimelineUntil = DateTime.UtcNow.AddSeconds(1.5);
@@ -176,13 +176,13 @@ namespace MusicCapsule
         {
             var t = new DispatcherTimer(DispatcherPriority.Normal, ui);
             t.Interval = TimeSpan.FromMilliseconds(ms);
-            t.Tick += delegate { t.Stop(); action(); };
+            t.Tick += delegate { t.Stop(); if (!demo) action(); };
             t.Start();
         }
 
         public void Seek(TimeSpan position)
         {
-            if (session == null || !State.CanSeek) return;
+            if ((session == null && !demo) || !State.CanSeek) return;
             State.Position = position;
             State.PositionAtUtc = DateTime.UtcNow;
             holdTimelineUntil = DateTime.UtcNow.AddSeconds(2);
@@ -196,12 +196,20 @@ namespace MusicCapsule
         // SpotifyUi). Other apps just toggle on and off.
         public void ToggleShuffle()
         {
-            if (session == null) return;
+            if (session == null && !demo) return;
             int current = State.ShuffleShown;
             int next;
             if (current == 0) next = 1;
             else if (current == 1 && State.IsSpotify && State.SmartAvailable) next = 2;
             else next = 0;
+            if (demo)
+            {
+                // Only the demo's own state changes; Spotify isn't touched.
+                State.ShuffleMode = next;
+                State.Shuffle = next != 0;
+                Raise();
+                return;
+            }
 
             State.ShuffleMode = State.IsSpotify && State.ShuffleMode >= 0 ? next : -1;
             State.Shuffle = next != 0;
@@ -236,7 +244,7 @@ namespace MusicCapsule
         // Shuffle. Runs off the UI thread; cheap after the first time.
         public void RefreshShuffleDetail()
         {
-            if (!State.IsSpotify) return;
+            if (demo || !State.IsSpotify) return;
             int version = ++shuffleReadVersion;
             Task.Factory.StartNew(() =>
             {
@@ -259,7 +267,7 @@ namespace MusicCapsule
         // Off -> whole list -> this track -> off, the same order Spotify uses.
         public void CycleRepeat()
         {
-            if (session == null) return;
+            if (session == null && !demo) return;
             int next = State.Repeat == 0 ? 2 : (State.Repeat == 2 ? 1 : 0);
             State.Repeat = next;
             expectRepeat = next;
@@ -272,7 +280,7 @@ namespace MusicCapsule
         private void Send(Func<GlobalSystemMediaTransportControlsSession, IAsyncOperation<bool>> command)
         {
             var s = session;
-            if (s == null) return;
+            if (s == null || demo) return;
             try
             {
                 Op(command(s)).ContinueWith(t =>
@@ -291,6 +299,11 @@ namespace MusicCapsule
 
         private void Poll()
         {
+            if (demo)
+            {
+                Raise();
+                return;
+            }
             PickSession();
             if (session == null) return;
             RefreshPlayback();
@@ -493,17 +506,17 @@ namespace MusicCapsule
         private async void RefreshProperties()
         {
             var s = session;
-            if (s == null) return;
+            if (s == null || demo) return;
             int version = ++propsVersion;
             try
             {
                 var p = await Op(s.TryGetMediaPropertiesAsync());
-                if (p == null || version != propsVersion || !ReferenceEquals(s, session)) return;
+                if (p == null || demo || version != propsVersion || !ReferenceEquals(s, session)) return;
 
                 string title = p.Title ?? "", artist = p.Artist ?? "", album = p.AlbumTitle ?? "";
                 if (artist.Length == 0 && p.AlbumArtist != null) artist = p.AlbumArtist;
                 byte[] art = await ReadThumbnail(p.Thumbnail);
-                if (version != propsVersion || !ReferenceEquals(s, session)) return;
+                if (demo || version != propsVersion || !ReferenceEquals(s, session)) return;
 
                 bool newTrack = title != State.Title || artist != State.Artist || album != State.Album;
                 State.Title = title;
@@ -584,7 +597,125 @@ namespace MusicCapsule
 
         private void Post(Action action)
         {
-            ui.BeginInvoke(action);
+            ui.BeginInvoke(new Action(() => { if (!demo) action(); }));
+        }
+
+        // ---- demo mode --------------------------------------------------------
+        // A made-up song with drawn cover art, for screenshots that shouldn't
+        // show anyone's real music. Turned on by the Local\MusicCapsule.Demo
+        // event and off by Local\MusicCapsule.DemoEnd (see
+        // tools\take-screenshots.ps1). It switches itself off after a minute in
+        // case nothing turns it off. While it's on, the buttons only change the
+        // demo, never the real app.
+
+        private bool demo;
+        private DispatcherTimer demoTimer;
+
+        public bool InDemo { get { return demo; } }
+
+        public void StartDemo()
+        {
+            if (demoTimer == null)
+            {
+                demoTimer = new DispatcherTimer(DispatcherPriority.Normal, ui);
+                demoTimer.Interval = TimeSpan.FromMinutes(1);
+                demoTimer.Tick += delegate { EndDemo(); };
+            }
+            demoTimer.Stop();
+            demoTimer.Start();
+            if (demo) return;
+            demo = true;
+            State.HasSession = true;
+            State.AppId = "Spotify (demo)";
+            State.Title = "Glass Horizon";
+            State.Artist = "Nova Lights";
+            State.Album = "Afterglow";
+            State.Art = DemoArt();
+            State.ArtVersion++;
+            State.IsPlaying = true;
+            State.CanPlayPause = State.CanNext = State.CanPrevious = true;
+            State.CanSeek = State.CanShuffle = State.CanRepeat = true;
+            State.ShuffleMode = 2;
+            State.SmartAvailable = true;
+            State.Shuffle = true;
+            State.Repeat = 0;
+            State.Duration = TimeSpan.FromSeconds(214);
+            State.Position = TimeSpan.FromSeconds(82);
+            State.PositionAtUtc = DateTime.UtcNow;
+            Raise();
+        }
+
+        public void EndDemo()
+        {
+            if (demoTimer != null) demoTimer.Stop();
+            if (!demo) return;
+            demo = false;
+            // Forget the demo completely and read the real app afresh, without
+            // treating the real song as a track change.
+            Detach();
+            session = null;
+            State.HasSession = false;
+            State.AppId = "";
+            State.Title = State.Artist = State.Album = "";
+            State.ShuffleMode = -1;
+            State.SmartAvailable = false;
+            artHash = 0;
+            hadTrack = false;
+            expectPlayingUntil = expectShuffleUntil = expectRepeatUntil = DateTime.MinValue;
+            if (manager != null) PickSession();
+            Raise();
+        }
+
+        // Cover art for the demo: a sunset over a striped horizon.
+        private static byte[] DemoArt()
+        {
+            const int size = 300;
+            using (var bmp = new System.Drawing.Bitmap(size, size))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    var all = new System.Drawing.Rectangle(0, 0, size, size);
+                    using (var sky = new System.Drawing.Drawing2D.LinearGradientBrush(all, System.Drawing.Color.FromArgb(40, 20, 90), System.Drawing.Color.FromArgb(255, 110, 90), 90f))
+                    {
+                        var blend = new System.Drawing.Drawing2D.ColorBlend(3);
+                        blend.Colors = new[] { System.Drawing.Color.FromArgb(34, 18, 82), System.Drawing.Color.FromArgb(214, 50, 140), System.Drawing.Color.FromArgb(255, 150, 80) };
+                        blend.Positions = new[] { 0f, 0.6f, 1f };
+                        sky.InterpolationColors = blend;
+                        g.FillRectangle(sky, all);
+                    }
+                    var sun = new System.Drawing.RectangleF(size * 0.22f, size * 0.30f, size * 0.56f, size * 0.56f);
+                    using (var glow = new System.Drawing.Drawing2D.LinearGradientBrush(sun, System.Drawing.Color.FromArgb(255, 240, 150), System.Drawing.Color.FromArgb(255, 90, 120), 90f))
+                        g.FillEllipse(glow, sun);
+                    // Gaps across the lower half of the sun, wider towards the bottom.
+                    using (var gap = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(150, 40, 20, 90)))
+                    {
+                        float y = size * 0.60f;
+                        for (int i = 1; i <= 6; i++)
+                        {
+                            g.FillRectangle(gap, 0, y, size, i * 1.6f);
+                            y += size * 0.045f + i * 1.6f;
+                        }
+                    }
+                    using (var ground = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(230, 24, 12, 60)))
+                        g.FillRectangle(ground, 0, size * 0.80f, size, size * 0.20f);
+                    using (var line = new System.Drawing.Pen(System.Drawing.Color.FromArgb(160, 255, 120, 200), 2f))
+                    {
+                        for (int i = -6; i <= 6; i++)
+                            g.DrawLine(line, size / 2f + i * 8f, size * 0.80f, size / 2f + i * 60f, size);
+                        for (int i = 0; i < 4; i++)
+                        {
+                            float y = size * 0.80f + (float)Math.Pow(i + 1, 1.6) * 6f;
+                            g.DrawLine(line, 0, y, size, y);
+                        }
+                    }
+                }
+                using (var ms = new System.IO.MemoryStream())
+                {
+                    bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    return ms.ToArray();
+                }
+            }
         }
 
         // Turns a WinRT async operation into a Task without needing the

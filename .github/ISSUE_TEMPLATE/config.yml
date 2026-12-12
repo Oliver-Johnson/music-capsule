@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/Oliver-Johnson/music-capsule#troubleshooting
+    about: Fixes for the most common problems, such as the capsule disappearing or not starting with Windows.
+  - name: Report a security problem
+    url: https://github.com/Oliver-Johnson/music-capsule/security/advisories/new
+    about: Please report security problems privately rather than in a public issue.

@@ -3,3 +3,7 @@
 
 # cmd.exe can misread batch files with LF endings, so always check them out with CRLF.
 *.bat text eol=crlf
+
+# Images and the icon are binary: never touch their line endings.
+*.ico binary
+*.png binary

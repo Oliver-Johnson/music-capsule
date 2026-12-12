@@ -1,0 +1,62 @@
+name: Music app support
+description: A music app other than Spotify doesn't work well with the capsule.
+labels: [app support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The capsule works with apps that show up in Windows' media controls. To check, play something in the app and open Quick Settings (**Win+A**) on Windows 11, or the volume pop-up on Windows 10. If the song doesn't appear there, the app doesn't tell Windows what it's playing, and the capsule can't see it either.
+
+  - type: input
+    id: app
+    attributes:
+      label: Which app, and which version?
+      description: Say whether it's a desktop app or a website, and which browser for a website.
+      placeholder: YouTube Music in Microsoft Edge
+    validations:
+      required: true
+
+  - type: dropdown
+    id: quick-settings
+    attributes:
+      label: Does the song appear in Quick Settings (Win+A)?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works in the capsule?
+      options:
+        - label: Song and artist
+        - label: Cover art
+        - label: Play/pause
+        - label: Previous and next
+        - label: Progress bar and seeking
+        - label: Shuffle
+        - label: Repeat
+        - label: Volume
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What doesn't work, or works differently from the app itself?
+    validations:
+      required: true
+
+  - type: input
+    id: app-id
+    attributes:
+      label: App ID
+      description: Play something in the app, run the snapshot command from the README's Troubleshooting section, and copy the `app=` value from `%TEMP%\MusicCapsule-snapshot.txt`.
+      placeholder: AppleInc.AppleMusicWin_nzyj5cx40ttqa!App
+
+  - type: input
+    id: version
+    attributes:
+      label: Music Capsule and Windows versions
+      placeholder: Music Capsule 1.0.0 on Windows 11 24H2

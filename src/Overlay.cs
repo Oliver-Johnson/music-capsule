@@ -457,7 +457,8 @@ namespace MusicCapsule
                 " captures=" + lens.Captures + " captureAvgMs=" + (lens.Captures > 0 ? lens.CaptureClock.Elapsed.TotalMilliseconds / lens.Captures : 0).ToString("0.00") +
                 " draws=" + lens.Draws + " drawAvgMs=" + (lens.Draws > 0 ? lens.DrawClock.Elapsed.TotalMilliseconds / lens.Draws : 0).ToString("0.00") + " lum=" + lens.Luminance.ToString("0.00") + " target=" + target +
                 " title=" + media.State.Title + " app=" + media.State.AppId + " playing=" + media.State.IsPlaying +
-                " shuffle=" + media.State.Shuffle + " shuffleMode=" + media.State.ShuffleMode + " smartAvailable=" + media.State.SmartAvailable);
+                " shuffle=" + media.State.Shuffle + " shuffleMode=" + media.State.ShuffleMode + " smartAvailable=" + media.State.SmartAvailable +
+                " volume=" + (volumeAvailable ? volumeLevel.ToString("0.00") + (muted ? " (muted)" : "") : "unavailable") + " process=" + media.State.ProcessName);
         }
 
         private string DebugGeometry()
@@ -695,9 +696,19 @@ namespace MusicCapsule
 
         // ---- volume ------------------------------------------------------------
 
+        private double demoVolume = 0.7;
+
         private void RefreshVolume()
         {
-            float v = AppVolume.Get(media.State.ProcessName, out muted);
+            float v;
+            // The demo song has its own pretend volume, so the real app's
+            // volume is neither shown nor changed.
+            if (media.InDemo)
+            {
+                muted = false;
+                v = (float)demoVolume;
+            }
+            else v = AppVolume.Get(media.State.ProcessName, out muted);
             volumeAvailable = v >= 0;
             volRow.Opacity = volumeAvailable ? 1 : 0.35;
             volRow.IsHitTestVisible = volumeAvailable;
@@ -720,6 +731,11 @@ namespace MusicCapsule
             muted = false;
             ShowVolume(v);
             DateTime now = DateTime.UtcNow;
+            if (media.InDemo)
+            {
+                demoVolume = v;
+                return;
+            }
             if (final || (now - lastVolumeSet).TotalMilliseconds > 40)
             {
                 lastVolumeSet = now;
@@ -729,7 +745,7 @@ namespace MusicCapsule
 
         private void ToggleMute()
         {
-            if (!volumeAvailable) return;
+            if (!volumeAvailable || media.InDemo) return;
             AppVolume.SetMute(media.State.ProcessName, !muted);
             RefreshVolume();
         }
