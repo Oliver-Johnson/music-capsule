@@ -1,0 +1,5 @@
+# Store text with LF in the repo and check it out with the platform's line endings.
+* text=auto
+
+# cmd.exe can misread batch files with LF endings, so always check them out with CRLF.
+*.bat text eol=crlf

@@ -1,0 +1,12 @@
+# Build output: build.bat makes this. Attach it to a GitHub release instead
+# of committing it.
+*.exe
+*.pdb
+
+# Editor and Windows clutter
+.vs/
+.vscode/
+*.suo
+*.user
+Thumbs.db
+desktop.ini
