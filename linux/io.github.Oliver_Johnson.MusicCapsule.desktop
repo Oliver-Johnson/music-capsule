@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Music Capsule
+GenericName=Music controller
+Comment=A floating glass controller for your music
+Exec=music-capsule
+Icon=io.github.Oliver_Johnson.MusicCapsule
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=spotify;mpris;media;controls;now playing;
+StartupNotify=false
+Actions=toggle;peek;quit;
+
+[Desktop Action toggle]
+Name=Show or hide the capsule
+Exec=music-capsule --toggle
+
+[Desktop Action peek]
+Name=Expand for a few seconds
+Exec=music-capsule --peek
+
+[Desktop Action quit]
+Name=Quit
+Exec=music-capsule --quit

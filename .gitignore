@@ -3,6 +3,12 @@
 *.exe
 *.pdb
 
+# Python's compiled files and the Linux download the Build workflow makes
+__pycache__/
+*.pyc
+music-capsule-linux/
+music-capsule-linux.tar.gz*
+
 # Editor and Windows clutter
 .vs/
 .vscode/
