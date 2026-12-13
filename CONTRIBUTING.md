@@ -37,7 +37,7 @@ For Linux:
 - **Python 3.8 or later**, so it runs on older long-term-support distributions too: no `match`, and no `X | None` in type hints.
 - **Nothing from pip.** Only what desktop distributions ship: Python's standard library, PyGObject (GTK 3, Gio, Pango, GdkPixbuf) and pycairo. gtk-layer-shell, AppIndicator and `pactl` are welcome, but the capsule must keep working without them.
 - **Keep GTK out of the early imports.** `backend.py` has to choose X11 or Wayland before GTK loads, so the `music-capsule` launcher and the modules it imports first (`backend`, `remote`, `settings`, `log`, `paths`) mustn't import `Gtk` or `Gdk`.
-- Logic that doesn't need GTK (choosing a player, timing, parsing) goes in `state.py`, `motion.py` or `volume.py`, with tests in `linux/tests/test_logic.py`.
+- Logic that doesn't need GTK (choosing a player, timing, parsing) goes in `state.py`, `motion.py` or `volume.py`, with tests in `linux/tests/test_logic.py`. Working out where the displays are is tested in `linux/tests/test_placement.py`, with made-up displays.
 
 ## How the code is laid out
 
@@ -87,7 +87,7 @@ On Linux, run the tests from the repo folder:
 python3 -m unittest discover -s linux/tests
 ```
 
-and, if you have `xvfb-run` and `dbus-run-session`, the smoke test the Build check runs, which starts the real capsule against a pretend music app:
+and, if you have `xvfb-run` and `dbus-run-session`, the smoke test the Build check runs, which starts the real capsule against a pretend music app on a virtual display. It ignores your desktop's own display and scaling, so it's fine to run from a terminal on your desktop:
 
 ```sh
 dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" bash linux/tests/smoke.sh

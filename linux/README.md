@@ -2,7 +2,7 @@
 
 The same glass capsule as the Windows version: it floats at the top of your screen, shows what's playing and expands into a full player when you rest the mouse on it. It works with Spotify and any other app that offers MPRIS, the standard Linux interface for media controls (browsers, VLC, Rhythmbox, Elisa, Strawberry and many more).
 
-> **This is a new port.** Its automatic tests run on a virtual display, but it hasn't been tried on many real desktops yet. If something looks or behaves wrong on yours, please [report it](https://github.com/Oliver-Johnson/music-capsule/issues/new?template=bug_report.yml) and say which distribution and desktop you use.
+> **This is a new port.** Its automatic tests run on a virtual display, and it's been tried on Hyprland with two displays, but not yet on many other desktops. If something looks or behaves wrong on yours, please [report it](https://github.com/Oliver-Johnson/music-capsule/issues/new?template=bug_report.yml) and say which distribution and desktop you use.
 
 ## How it differs from the Windows version
 
@@ -109,6 +109,10 @@ If your desktop can't find the command, use its full path: `~/.local/bin/music-c
 | **X11**, any desktop | An always-on-top window on every workspace. Hides when a full-screen window is on its display. |
 | **KDE Plasma, Sway, Hyprland and other Wayland desktops** | A layer-shell surface, the same kind panels and docks use (needs gtk-layer-shell). Full-screen windows cover it by themselves. |
 | **GNOME on Wayland** | GNOME doesn't let Wayland apps put themselves on top, so the capsule runs through XWayland, which does. It can only tell when an XWayland app is full screen, so hide it with your shortcut during a slideshow or video if it's in the way. |
+
+On the layer-shell desktops, the capsule's surface covers the display (apart from panels), and the capsule is drawn at its place inside it. Only the glass takes the mouse, so clicks anywhere else go through to the windows underneath. Dragging the capsule just draws it somewhere else, so it follows the mouse even where the desktop animates surfaces that move (Hyprland does by default).
+
+**Dragging onto another display:** on the layer-shell desktops, the capsule disappears while the mouse crosses to the other display and appears where you let go. During a drag it can only be drawn on the display it started on. On X11 and GNOME it stays visible the whole way.
 
 If the capsule ends up somewhere odd, try `X11WindowType = popup` or `WaylandMode = x11` in [Settings](#settings).
 

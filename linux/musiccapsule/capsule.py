@@ -92,6 +92,20 @@ class Slider:
         return clamp01((x - self.x) / self.w) if self.w > 0 else 0.0
 
 
+class _Moved:
+    """A mouse event with its position moved into the capsule's own
+    coordinates, for when the capsule is drawn inside a bigger surface.
+    Everything else is read from the event itself (raw)."""
+
+    def __init__(self, event, dx, dy):
+        self.raw = event
+        self.x = event.x - dx
+        self.y = event.y - dy
+
+    def __getattr__(self, name):
+        return getattr(self.raw, name)
+
+
 class Capsule(Gtk.Window):
     def __init__(self, media, volume, placement):
         Gtk.Window.__init__(self, type=placement.window_type())
@@ -103,7 +117,8 @@ class Capsule(Gtk.Window):
         self.set_title(APP_NAME)
         placement.setup(self)
         self.set_app_paintable(True)
-        self.set_resizable(False)
+        # A layer-shell surface fills the display (see placement.py).
+        self.set_resizable(placement.fills_display)
         self.set_default_size(WIN_W, WIN_H)
         self.set_size_request(WIN_W, WIN_H)
         screen = self.get_screen()
@@ -119,12 +134,12 @@ class Capsule(Gtk.Window):
                              | Gdk.EventMask.SMOOTH_SCROLL_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK
                              | Gdk.EventMask.LEAVE_NOTIFY_MASK)
         self.area.connect("draw", self._on_draw)
-        self.area.connect("motion-notify-event", self._on_motion)
-        self.area.connect("button-press-event", self._on_press)
-        self.area.connect("button-release-event", self._on_release)
-        self.area.connect("scroll-event", self._on_scroll)
-        self.area.connect("enter-notify-event", self._on_enter)
-        self.area.connect("leave-notify-event", self._on_leave)
+        self.area.connect("motion-notify-event", self._local(self._on_motion))
+        self.area.connect("button-press-event", self._local(self._on_press))
+        self.area.connect("button-release-event", self._local(self._on_release))
+        self.area.connect("scroll-event", self._local(self._on_scroll))
+        self.area.connect("enter-notify-event", self._local(self._on_enter))
+        self.area.connect("leave-notify-event", self._local(self._on_leave))
         self.area.connect("query-tooltip", self._on_tooltip)
         self.add(self.area)
 
@@ -186,7 +201,7 @@ class Capsule(Gtk.Window):
         self.pos_animating = False
         self.drag_start_ptr = (0.0, 0.0)
         self.drag_start_win = (0, 0)
-        self.drag_pending = None
+        self.drag_ptr = None      # the mouse's latest position while dragging, on layer-shell
         self.vel_x = self.vel_y = 0.0
         self.pos = [0.0, 0.0]
         self.pos_v = [0.0, 0.0]
@@ -195,6 +210,9 @@ class Capsule(Gtk.Window):
         self.cap_x = self.cap_y = 0
         self.anchor_bottom = False
         self.win_x = self.win_y = None
+        # Where the capsule's window area is drawn inside the surface: always
+        # 0, 0 unless the surface fills the display.
+        self.vx = self.vy = 0
         self.monitor = None
         self.shape_key = None
         self.cursor_name = None
@@ -292,8 +310,20 @@ class Capsule(Gtk.Window):
 
     # ---- drawing ---------------------------------------------------------------------
 
+    def _local(self, handler):
+        return lambda widget, event: handler(widget, _Moved(event, self.vx, self.vy))
+
     def _on_draw(self, widget, cr):
         started = time.monotonic()
+        if self.placement.fills_display:
+            # Clear wherever was asked to be redrawn (the capsule may have
+            # been there a moment ago), then draw it at its place.
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0, 0, 0, 0)
+            cr.paint()
+            cr.translate(self.vx, self.vy)
+            cr.rectangle(0, 0, WIN_W, WIN_H)
+            cr.clip()
         self.draw_frame(cr, started)
         self.frames += 1
         self.frame_time += time.monotonic() - started
@@ -499,7 +529,12 @@ class Capsule(Gtk.Window):
             self.ticking = True
             self.last_frame = now
             self.tick_id = self.area.add_tick_callback(self._on_frame)
-        self.area.queue_draw()
+        self._redraw()
+
+    def _redraw(self, x=0, y=0, w=WIN_W, h=WIN_H):
+        """Asks for part of the capsule's window area to be drawn again
+        (all of it unless told otherwise)."""
+        self.area.queue_draw_area(int(self.vx + x), int(self.vy + y), int(w) + 1, int(h) + 1)
 
     def _stop_frames(self):
         if self.ticking:
@@ -519,7 +554,7 @@ class Capsule(Gtk.Window):
             self.sh.snap()
         self._step_motion(dt)
         self._update_shape()
-        self.area.queue_draw()
+        self._redraw()
 
         if self.hide_after_fade and not self.alpha.busy(now) and not self.want_visible:
             self.ticking = False  # returning False removes this callback
@@ -537,11 +572,12 @@ class Capsule(Gtk.Window):
         """Only the glass takes the mouse: clicks around it (on the shadow)
         go through to whatever is underneath."""
         gx, gy, w, h, r = self.glass_rect()
-        key = (int(gx), int(gy), int(w), int(h), int(r))
+        key = (int(gx), int(gy), int(w), int(h), int(r), self.vx, self.vy)
         if key == self.shape_key:
             return
         self.shape_key = key
         region = paint.rounded_region(gx, gy, w, h, r)
+        region.translate(self.vx, self.vy)
         self.input_shape_combine_region(region)
         if not self.composited:
             # Without a compositor there's no see-through, so cut the window
@@ -712,10 +748,10 @@ class Capsule(Gtk.Window):
         now = time.monotonic()
         visible = self.get_visible()
         if visible and self.p_h > 0.01:
-            self.area.queue_draw()  # the progress bar and times
+            self._redraw()  # the progress bar and times
         if self.artist_override is not None and now > self.artist_override_until:
             self.artist_override = None
-            self.area.queue_draw()
+            self._redraw()
 
         # If the mouse left without a leave event, still collapse.
         if self.target > 0.5 and not self.collapse_timer and not self.moving and not self.drag_armed \
@@ -739,7 +775,7 @@ class Capsule(Gtk.Window):
         # own little area is redrawn.
         if self.shown_playing and self.get_visible() and not self.ticking and self.p_h < 0.3:
             mx, my = self.mini_origin()
-            self.area.queue_draw_area(int(mx + 230), int(my + 14), 22, 18)
+            self._redraw(mx + 230, my + 14, 22, 18)
         return True
 
     # ---- volume ------------------------------------------------------------------------------------
@@ -762,7 +798,7 @@ class Capsule(Gtk.Window):
             self.volume_level, self.muted = result
             self.vol_slider.value = 0.0 if self.muted else self.volume_level
             self.volume_read_at = time.monotonic()
-        self.area.queue_draw()
+        self._redraw()
         if then is not None:
             then()
 
@@ -800,7 +836,7 @@ class Capsule(Gtk.Window):
             if self.target < 0.5:
                 self.artist_override = "Volume %d%%" % round(v * 100)
                 self.artist_override_until = time.monotonic() + 1.4
-            self.area.queue_draw()
+            self._redraw()
 
         stale = time.monotonic() - self.volume_read_at > 2
         self.wheel_pending += notches
@@ -925,22 +961,24 @@ class Capsule(Gtk.Window):
             if abs(ptr[0] - self.drag_start_ptr[0]) + abs(ptr[1] - self.drag_start_ptr[1]) > 4:
                 self._begin_drag()
         if self.dragging and not self.placement.global_pointer:
-            # Wayland only tells us where the mouse is relative to the
-            # capsule, which is itself moving: apply the change once a frame.
-            self.drag_pending = (event.x - self.drag_start_ptr[0], event.y - self.drag_start_ptr[1])
+            self.drag_ptr = self._drag_pointer(event)
         return True
 
     def _drag_pointer(self, event):
         if self.placement.global_pointer:
             return event.x_root, event.y_root
-        return event.x, event.y
+        # Wayland only gives positions on the surface. It fills the display
+        # and never moves, so those are as good as positions on the display.
+        ox, oy = self.placement.origin()
+        raw = getattr(event, "raw", event)
+        return ox + raw.x, oy + raw.y
 
     def _on_press(self, widget, event):
         if event.type != Gdk.EventType.BUTTON_PRESS:
             return True  # ignore the extra events for double clicks
         if event.button == 3:
             if self.menu_requested is not None and self.in_glass(event.x, event.y):
-                self.menu_requested(event)
+                self.menu_requested(getattr(event, "raw", event))
             return True
         if event.button != 1 or not self.in_glass(event.x, event.y):
             return False
@@ -1017,7 +1055,7 @@ class Capsule(Gtk.Window):
                 self.media.seek(sl.value * self.media.state.duration)
         else:
             self._set_volume(sl.value, final)
-        self.area.queue_draw()
+        self._redraw()
 
     def _on_scroll(self, widget, event):
         notches = 0.0
@@ -1035,7 +1073,7 @@ class Capsule(Gtk.Window):
         return True
 
     def _on_tooltip(self, widget, x, y, keyboard, tooltip):
-        control = self._control_at(x, y)
+        control = self._control_at(x - self.vx, y - self.vy)
         st = self.media.state
         app = st.app_name or "the app"
         text = None
@@ -1065,13 +1103,14 @@ class Capsule(Gtk.Window):
         self._cancel(self, "hover_timer")
         self._cancel(self, "collapse_timer")
         self.vel_x = self.vel_y = 0.0
+        self.drag_ptr = None
         self.lift.target = 1.0
         self._set_cursor("grabbing")
         self.kick()
 
     def _end_drag(self):
         self.dragging = False
-        self.drag_pending = None
+        self.drag_ptr = None
         self.lift.target = 0.0
         self._on_drag_ended()
         self.moving = self.pos_animating
@@ -1082,14 +1121,10 @@ class Capsule(Gtk.Window):
         if self.dragging:
             if self.placement.global_pointer:
                 px, py = self.placement.pointer(self)
-                nx = self.drag_start_win[0] + px - self.drag_start_ptr[0]
-                ny = self.drag_start_win[1] + py - self.drag_start_ptr[1]
-            elif self.drag_pending is not None:
-                nx = self.win_x + self.drag_pending[0]
-                ny = self.win_y + self.drag_pending[1]
-                self.drag_pending = None
             else:
-                nx, ny = self.win_x, self.win_y
+                px, py = self.drag_ptr or self.drag_start_ptr
+            nx = self.drag_start_win[0] + px - self.drag_start_ptr[0]
+            ny = self.drag_start_win[1] + py - self.drag_start_ptr[1]
             nx, ny = int(round(nx)), int(round(ny))
             if dt > 0:
                 self.vel_x = self.vel_x * 0.6 + 0.4 * (nx - self.win_x) / dt
@@ -1132,6 +1167,12 @@ class Capsule(Gtk.Window):
             return
         self.win_x, self.win_y = x, y
         self.placement.move(self, x, y, monitor)
+        if self.placement.fills_display:
+            self._redraw()  # where it was
+            ox, oy = self.placement.origin()
+            self.vx, self.vy = int(x - ox), int(y - oy)
+            self._redraw()
+            self._update_shape()
 
     def _glass_on_screen(self):
         gx, gy, w, h, _ = self.glass_rect()
@@ -1145,7 +1186,7 @@ class Capsule(Gtk.Window):
         gx, gy, w, h = self._glass_on_screen()
         cx, cy = gx + w / 2, gy + h / 2
         mon = placing.monitor_at(self.get_display(), cx, cy)
-        geo = mon.get_geometry()
+        geo = placing.geometry(mon)
         area = self.placement.usable_area(mon)
         snap_x = area.x + area.width / 2.0
         snap_y = area.y + Settings.TopOffset
