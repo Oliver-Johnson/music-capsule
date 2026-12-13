@@ -2,7 +2,7 @@
 
 The same glass capsule as the Windows version: it floats at the top of your screen, shows what's playing and expands into a full player when you rest the mouse on it. It works with Spotify and any other app that offers MPRIS, the standard Linux interface for media controls (browsers, VLC, Rhythmbox, Elisa, Strawberry and many more).
 
-> **This is a new port.** Its automatic tests run on a virtual display, and it's been tried on Hyprland with two displays, but not yet on many other desktops. If something looks or behaves wrong on yours, please [report it](https://github.com/Oliver-Johnson/music-capsule/issues/new?template=bug_report.yml) and say which distribution and desktop you use.
+> **This is a new port.** It's been tried on Hyprland and, in a virtual machine, on Ubuntu's GNOME, but not yet on other desktops: see [What's been tested](#whats-been-tested). If something looks or behaves wrong on yours, please [report it](https://github.com/Oliver-Johnson/music-capsule/issues/new?template=bug_report.yml) and say which distribution and desktop you use.
 
 ## How it differs from the Windows version
 
@@ -15,7 +15,7 @@ The same glass capsule as the Windows version: it floats at the top of your scre
 ## Requirements
 
 - **A Linux desktop**, on X11 or Wayland. GNOME and KDE Plasma are the main targets; Cinnamon, Xfce, MATE, Sway, Hyprland and others should work too.
-- **Python 3.8 or later with GTK 3**, which almost every desktop distribution installs already. If not:
+- **Python 3.8 or later with GTK 3.** Most desktop distributions install these already, but not always every piece: a fresh Ubuntu 26.04 has no `python3-gi-cairo`, for one. The installer checks and tells you if something's missing. To install them:
 
   | Distribution | Command |
   | --- | --- |
@@ -25,7 +25,7 @@ The same glass capsule as the Windows version: it floats at the top of your scre
   | openSUSE | `sudo zypper install python3-gobject-Gdk python3-gobject-cairo typelib-1_0-Gtk-3_0` |
 
 - **Optional extras.** The installer tells you if any are missing:
-  - `pactl`, for the volume slider. Usually installed; it's in `pulseaudio-utils` and works with PipeWire too.
+  - `pactl`, for the volume slider. Not always installed (a fresh Ubuntu 26.04 doesn't have it): it's in `pulseaudio-utils` on Ubuntu and Debian, `pulseaudio-utils` on Fedora and `libpulse` on Arch, and works with PipeWire too.
   - **gtk-layer-shell**, so the capsule can stay on top on Wayland desktops other than GNOME (`gir1.2-gtklayershell-0.1` on Ubuntu and Debian, `gtk-layer-shell` on Fedora and Arch). Without it, it runs through XWayland.
   - **AppIndicator**, for the tray icon (`gir1.2-ayatanaappindicator3-0.1` on Ubuntu and Debian, `libayatana-appindicator-gtk3` on Fedora and Arch). On GNOME the icon also needs the *AppIndicator and KStatusNotifierItem Support* extension, which Ubuntu turns on by default. Without a tray icon, right-click the capsule for the same menu.
 
@@ -108,13 +108,25 @@ If your desktop can't find the command, use its full path: `~/.local/bin/music-c
 | --- | --- |
 | **X11**, any desktop | An always-on-top window on every workspace. Hides when a full-screen window is on its display. |
 | **KDE Plasma, Sway, Hyprland and other Wayland desktops** | A layer-shell surface, the same kind panels and docks use (needs gtk-layer-shell). Full-screen windows cover it by themselves. |
-| **GNOME on Wayland** | GNOME doesn't let Wayland apps put themselves on top, so the capsule runs through XWayland, which does. It can only tell when an XWayland app is full screen, so hide it with your shortcut during a slideshow or video if it's in the way. |
+| **GNOME on Wayland** | GNOME doesn't let Wayland apps put themselves on top, so the capsule runs through XWayland as a dock window. GNOME keeps it above other windows on every workspace, and puts full-screen windows over it by itself. |
 
 On the layer-shell desktops, the capsule's surface covers the display (apart from panels), and the capsule is drawn at its place inside it. Only the glass takes the mouse, so clicks anywhere else go through to the windows underneath. Dragging the capsule just draws it somewhere else, so it follows the mouse even where the desktop animates surfaces that move (Hyprland does by default).
 
-**Dragging onto another display:** on the layer-shell desktops, the capsule disappears while the mouse crosses to the other display and appears where you let go. During a drag it can only be drawn on the display it started on. On X11 and GNOME it stays visible the whole way.
+**Dragging onto another display:** on the layer-shell desktops, the capsule disappears while the mouse crosses to the other display and appears where you let go. During a drag it can only be drawn on the display it started on. On X11 and GNOME the capsule is a window that moves with the mouse, so it should stay visible the whole way (not tried yet).
 
 If the capsule ends up somewhere odd, try `X11WindowType = popup` or `WaylandMode = x11` in [Settings](#settings).
+
+## What's been tested
+
+The Linux version is new, and this is all the testing it's had so far:
+
+| Where | What was tried | Result |
+| --- | --- | --- |
+| **Hyprland on Arch** (Wayland, layer-shell): a laptop at 150% and a rotated second display at 200% | By hand: Spotify's app and its web player in Chrome, the playback buttons, shuffle and repeat, seeking, volume, hovering, dragging, dragging between displays, the menu | Works |
+| **Ubuntu 26.04, GNOME 50 on Wayland**, in a virtual machine | Installing with `install.sh`, starting, following a music app, expanding, the tray icon, staying above other windows, every workspace, going under full-screen windows | Works. The mouse couldn't be used in the virtual machine, so clicking, hovering and dragging weren't tried. |
+| **A virtual X11 display** (the automatic tests, on Ubuntu) | Following a pretend music app, the demo song, hiding and showing, quitting | Run on every change |
+
+**Not tried yet:** KDE Plasma, Sway and other layer-shell desktops besides Hyprland; real X11 sessions (Xfce, Cinnamon, MATE, or GNOME and Plasma on X11); clicking, hovering and dragging on GNOME; display scaling and two displays on GNOME; distributions other than Arch and Ubuntu. The capsule only relies on what those desktops document, so they should work, but if something's wrong on yours, please [report it](https://github.com/Oliver-Johnson/music-capsule/issues/new?template=bug_report.yml) and say which distribution and desktop you use.
 
 ## Music apps
 
@@ -149,7 +161,7 @@ TopOffset = 40
 - **PreferredApp / FollowOtherApps:** which app to follow, and whether to show other apps while they play.
 - **ExpandOnTrackChange / TrackChangeShowMs:** the pop-open when the song changes.
 - **HoverExpandDelayMs / CollapseDelayMs:** how quickly it opens and closes.
-- **HideWhenNoMedia / HideDuringFullScreen:** when it hides itself.
+- **HideWhenNoMedia / HideDuringFullScreen:** when it hides itself. On GNOME and the layer-shell desktops, full-screen windows cover the capsule by themselves; on GNOME, `HideDuringFullScreen = false` keeps it above them instead.
 - **TopOffset:** the gap between the top of the screen (or the panel) and the capsule.
 - **GlassOpacity:** how see-through the glass is, from 0 (clear) to 1 (solid). The default is 0.74.
 - **FetchCoverArt:** download Spotify's cover art (see [Privacy](#privacy)). Off by default.

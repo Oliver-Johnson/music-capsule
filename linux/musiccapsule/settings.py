@@ -36,7 +36,9 @@ class Settings:
     CollapseDelayMs = 650
 
     # Hide when no media app is open, and while a window is full screen on
-    # the same display (slideshows, videos, games).
+    # the same display (slideshows, videos, games). On GNOME and layer-shell
+    # desktops the desktop itself puts full-screen windows over the capsule;
+    # on GNOME, False keeps it above them instead.
     HideWhenNoMedia = True
     HideDuringFullScreen = True
 
