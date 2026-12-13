@@ -4,6 +4,8 @@ is used when."""
 
 from gi.repository import Gdk, Gtk
 
+from .backend import is_gnome
+
 try:
     import gi
     gi.require_version("GtkLayerShell", "0.1")
@@ -32,8 +34,14 @@ class X11Placement:
     global_pointer = True
     fills_display = False
 
-    def __init__(self, kind):
+    def __init__(self, kind, over_full_screen=False):
         self.kind = "popup" if kind == "popup" else "dock"
+        # GNOME's window manager already keeps a dock above ordinary windows,
+        # and puts it below a full-screen window, Wayland apps' included,
+        # which the capsule can't see for itself through XWayland. Asking to
+        # be kept above as well would put it over full-screen windows too, so
+        # it only asks when it's meant to stay over them.
+        self.keep_above = over_full_screen or not is_gnome()
 
     def window_type(self):
         return Gtk.WindowType.POPUP if self.kind == "popup" else Gtk.WindowType.TOPLEVEL
@@ -42,7 +50,7 @@ class X11Placement:
         win.set_decorated(False)
         if self.kind == "dock":
             win.set_type_hint(Gdk.WindowTypeHint.DOCK)
-            win.set_keep_above(True)
+            win.set_keep_above(self.keep_above)
             win.stick()
             win.set_skip_taskbar_hint(True)
             win.set_skip_pager_hint(True)

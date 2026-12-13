@@ -118,7 +118,8 @@ def main(argv):
             return 1
         where = placement.LayerPlacement()
     else:
-        where = placement.X11Placement(Settings.X11WindowType)
+        where = placement.X11Placement(Settings.X11WindowType,
+                                       over_full_screen=not Settings.HideDuringFullScreen)
 
     log.note("started v" + VERSION + " (" + how + ", " + where.name + ")"
              + (" (" + " ".join(args) + ")" if args else ""))
