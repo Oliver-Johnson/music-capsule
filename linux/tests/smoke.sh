@@ -5,6 +5,13 @@
 #   dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" bash linux/tests/smoke.sh
 set -euo pipefail
 
+# Use only the X display this was started on (Xvfb's), at 100% scaling, even
+# from a terminal in a desktop session: otherwise the capsule would open on
+# the desktop's own Wayland display, and the positions checked below assume
+# 100%.
+unset WAYLAND_DISPLAY GDK_SCALE GDK_DPI_SCALE
+export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11
+
 here=$(cd "$(dirname "$0")" && pwd)
 capsule="$here/../music-capsule"
 py=${PYTHON:-python3}  # the Python that has GTK (the system one)

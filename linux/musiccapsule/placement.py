@@ -30,6 +30,7 @@ class X11Placement:
 
     name = "x11"
     global_pointer = True
+    fills_display = False
 
     def __init__(self, kind):
         self.kind = "popup" if kind == "popup" else "dock"
@@ -88,12 +89,22 @@ class X11Placement:
 
 
 class LayerPlacement:
-    """A layer-shell surface, anchored to the top left of a monitor and
-    placed with margins. It sits in the top layer, so full-screen windows
-    cover it without the capsule having to watch for them."""
+    """A layer-shell surface that fills a monitor (less any panels that
+    reserve space), with the capsule drawn at its place inside it. Only the
+    glass takes the mouse, so the rest of the surface lets clicks through. It
+    sits in the top layer, so full-screen windows cover it without the
+    capsule having to watch for them.
+
+    The surface itself never moves: moving the capsule just draws it
+    somewhere else. A surface placed with margins lagged when dragged.
+    Compositors may animate layer surfaces that move (Hyprland does by
+    default), and Wayland gives the mouse's position relative to the
+    surface, so every drag step was measured from where the animation had
+    got to: the capsule trailed the mouse, then overshot and bounced."""
 
     name = "layer-shell"
     global_pointer = False
+    fills_display = True
 
     def __init__(self):
         self.monitor = None
@@ -110,26 +121,30 @@ class LayerPlacement:
             GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.NONE)
         else:
             GtkLayerShell.set_keyboard_interactivity(win, False)
-        GtkLayerShell.set_anchor(win, GtkLayerShell.Edge.TOP, True)
-        GtkLayerShell.set_anchor(win, GtkLayerShell.Edge.LEFT, True)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
+                     GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(win, edge, True)
         # Stay clear of panels that reserve space (a top bar, say).
         GtkLayerShell.set_exclusive_zone(win, 0)
 
     def move(self, win, x, y, monitor):
+        """Only changes the monitor: the capsule draws itself at (x, y)."""
         if monitor is not None and monitor != self.monitor:
             self.monitor = monitor
             GtkLayerShell.set_monitor(win, monitor)
-        mon = self.monitor or monitor
-        geo = mon.get_geometry() if mon is not None else Gdk.Rectangle()
-        GtkLayerShell.set_margin(win, GtkLayerShell.Edge.LEFT, int(round(x - geo.x)))
-        GtkLayerShell.set_margin(win, GtkLayerShell.Edge.TOP, int(round(y - geo.y)))
+
+    def origin(self):
+        """Where the surface's top left corner counts as being, in the
+        coordinates the capsule is placed in."""
+        geo = geometry(self.monitor) if self.monitor is not None else Gdk.Rectangle()
+        return geo.x, geo.y
 
     def pointer(self, win):
         return None
 
     def usable_area(self, monitor):
         # The compositor keeps the surface clear of panels itself.
-        return monitor.get_geometry()
+        return geometry(monitor)
 
     def keep_on_top(self, win):
         pass
@@ -138,12 +153,61 @@ class LayerPlacement:
         return False
 
 
+def _rect(x, y, w, h):
+    r = Gdk.Rectangle()
+    r.x, r.y, r.width, r.height = x, y, w, h
+    return r
+
+
+def _overlap(a, b):
+    return (a.x < b.x + b.width and b.x < a.x + a.width
+            and a.y < b.y + b.height and b.y < a.y + a.height)
+
+
+def layout(display):
+    """Each monitor with its rectangle on the desktop.
+
+    GTK 3 on Wayland can report a display at its position and size divided
+    by its scale (seen with a rotated display at 200%), which puts it on top
+    of another display. Displays never overlap, so a rectangle that does,
+    and stops doing so when multiplied back up by its scale, is corrected.
+    Without this, the capsule moved to such a display was drawn off its
+    edge, out of sight."""
+    mons = all_monitors(display)
+    rects = [m.get_geometry() for m in mons]
+    for i, m in enumerate(mons):
+        s = m.get_scale_factor()
+        others = rects[:i] + rects[i + 1:]
+        if s <= 1 or not any(_overlap(rects[i], o) for o in others):
+            continue
+        g = rects[i]
+        big = _rect(g.x * s, g.y * s, g.width * s, g.height * s)
+        if not any(_overlap(big, o) for o in others):
+            rects[i] = big
+    return list(zip(mons, rects))
+
+
+def geometry(monitor):
+    for m, r in layout(monitor.get_display()):
+        if m == monitor:
+            return r
+    return monitor.get_geometry()
+
+
 def monitor_at(display, x, y):
-    return display.get_monitor_at_point(int(round(x)), int(round(y)))
+    """The display at a point, or the nearest one to it."""
+    best, best_d = None, None
+    for m, r in layout(display):
+        dx = max(r.x - x, 0, x - (r.x + r.width - 1))
+        dy = max(r.y - y, 0, y - (r.y + r.height - 1))
+        d = dx * dx + dy * dy
+        if best is None or d < best_d:
+            best, best_d = m, d
+    return best if best is not None else display.get_monitor_at_point(int(round(x)), int(round(y)))
 
 
 def contains(monitor, x, y):
-    g = monitor.get_geometry()
+    g = geometry(monitor)
     return g.x <= x < g.x + g.width and g.y <= y <= g.y + g.height
 
 
