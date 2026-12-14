@@ -89,7 +89,7 @@ jobs:
         run: |
           dir=music-capsule-linux
           mkdir "$dir"
-          cp -R linux/music-capsule linux/musiccapsule linux/music-capsule.svg linux/install.sh \
+          cp -R linux/music-capsule linux/musiccapsule linux/install.sh \
             linux/io.github.Oliver_Johnson.MusicCapsule.desktop linux/README.md LICENSE "$dir/"
           find "$dir" -name __pycache__ -type d -prune -exec rm -rf {} +
           chmod 755 "$dir/music-capsule" "$dir/install.sh"

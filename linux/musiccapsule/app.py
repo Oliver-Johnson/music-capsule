@@ -154,4 +154,4 @@ def icon_for(launcher_dir):
     installed = os.path.join(GLib.get_user_data_dir(), "icons", "hicolor", "scalable", "apps", APP_ID + ".svg")
     if os.path.exists(installed):
         return APP_ID
-    return os.path.join(launcher_dir, "music-capsule.svg")
+    return os.path.join(launcher_dir, "musiccapsule", "icons", "music-capsule.svg")
