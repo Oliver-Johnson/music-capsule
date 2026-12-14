@@ -23,7 +23,10 @@ except (ImportError, ValueError):
     except (ImportError, ValueError):
         AppIndicator = None
 
-ICON_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The icon has a folder to itself: some trays (Quickshell's, for one) take
+# any file named like the icon in this folder, and next to the launcher that
+# was the music-capsule script, which they then showed as a broken icon.
+ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
 ICON_NAME = "music-capsule"
 
 

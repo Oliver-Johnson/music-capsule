@@ -60,7 +60,7 @@ rm -rf "$tmp"
 mkdir -p "$tmp"
 # install.sh and the menu entry come along, so the installed copy can
 # uninstall itself: ~/.local/share/music-capsule/install.sh --uninstall
-cp -R "$here/music-capsule" "$here/musiccapsule" "$here/music-capsule.svg" "$here/install.sh" \
+cp -R "$here/music-capsule" "$here/musiccapsule" "$here/install.sh" \
       "$here/$APP_ID.desktop" "$tmp/"
 find "$tmp" -name __pycache__ -type d -prune -exec rm -rf {} +
 chmod 755 "$tmp/music-capsule" "$tmp/install.sh"
@@ -69,7 +69,7 @@ mv "$tmp" "$dest"
 ln -sf "$dest/music-capsule" "$bin/music-capsule"
 
 mkdir -p "$data/applications" "$data/icons/hicolor/scalable/apps"
-cp "$here/music-capsule.svg" "$data/icons/hicolor/scalable/apps/$APP_ID.svg"
+cp "$here/musiccapsule/icons/music-capsule.svg" "$data/icons/hicolor/scalable/apps/$APP_ID.svg"
 sed "s|^Exec=music-capsule|Exec=\"$dest/music-capsule\"|" "$here/$APP_ID.desktop" > "$data/applications/$APP_ID.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$data/applications" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$data/icons/hicolor" 2>/dev/null || true
