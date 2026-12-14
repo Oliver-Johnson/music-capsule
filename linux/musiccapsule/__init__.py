@@ -7,7 +7,7 @@ music apps and browsers use for media keys). See linux/README.md.
 
 # The release version (major.minor.patch). Keep it the same as Version in
 # src/Program.cs: the Build workflow checks that they match.
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 APP_NAME = "Music Capsule"
 # Also the D-Bus name a running capsule owns, and the name of its .desktop

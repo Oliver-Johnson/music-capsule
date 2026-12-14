@@ -97,7 +97,7 @@ namespace MusicCapsule
     internal static class Program
     {
         // The release version (major.minor.patch). Match the release tag, v1.0.0 and so on.
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         [STAThread]
         private static void Main(string[] args)
